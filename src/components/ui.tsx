@@ -96,3 +96,36 @@ export function errorMessage(error: { code?: string; message?: string; status?: 
       return error.message || 'Something went wrong. Please try again.'
   }
 }
+
+export function Badge({ tone, children }: { tone: 'green' | 'amber' | 'red' | 'grey'; children: ReactNode }) {
+  const look = {
+    green: 'bg-green-50 text-green-800 ring-green-200',
+    amber: 'bg-amber-50 text-amber-900 ring-amber-200',
+    red: 'bg-red-50 text-red-800 ring-red-200',
+    grey: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
+  }[tone]
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${look}`}>
+      {children}
+    </span>
+  )
+}
+
+/** Short date like "10 Dec 2026". */
+export function formatDate(value: Date | string | null | undefined) {
+  if (!value) return ''
+  return new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** The message from a failed server function, without technical prefixes. */
+export function serverError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err)
+  try {
+    // Validation errors arrive as a JSON list of issues
+    const issues = JSON.parse(message) as { message?: string }[]
+    if (Array.isArray(issues) && issues[0]?.message) return issues[0].message
+  } catch {
+    // not JSON
+  }
+  return message || 'Something went wrong. Please try again.'
+}

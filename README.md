@@ -15,10 +15,12 @@ Built with [TanStack Start](https://tanstack.com/start) (React + TypeScript),
 | Part | Status |
 | --- | --- |
 | Signup, email verification, login, logout, password reset | Done |
-| Account status screen (waiting for approval / approved / disabled) | Done |
-| Projects, API keys, IP requests | Next |
-| Admin APIs (`/api`, for the Finkhoz console) | Next |
+| Account status (waiting for approval / approved / rejected / disabled) | Done |
+| Projects, API keys (shown once, revoke), IP requests | Done |
+| Admin APIs (`/api/admin/*`) + `npm run admin` command | Done |
+| Emails: verify, reset password, account approved, IP reviewed | Done |
 | Config feed for the gateway (`/api/control`) | Next |
+| Admin pages in the Finkhoz console | Next (when the console repo is shared) |
 
 ## Run it on your computer
 
@@ -30,7 +32,8 @@ You need **Node.js 22 or newer** and **Docker Desktop**.
    cp .env.example .env
    ```
 
-   Open `.env` and set `BETTER_AUTH_SECRET` to a random value. Create one with:
+   Open `.env` and set `BETTER_AUTH_SECRET` and `ADMIN_API_KEY`, each to a different
+   random value. Create one with:
 
    ```bash
    openssl rand -hex 32
@@ -65,15 +68,54 @@ You need **Node.js 22 or newer** and **Docker Desktop**.
 1. Sign up at http://localhost:3000/signup.
 2. Open http://localhost:8025, open the "Verify your email" message and click the button.
 3. You land on the dashboard: **Waiting for approval**.
-4. Log out, log in, and try "Forgot password?" (the reset email also arrives in Mailpit).
+4. In a second terminal, approve the account (the app must be running):
 
-Until the admin APIs are ready, approve an account directly in the database:
+   ```bash
+   npm run admin -- users pending
+   npm run admin -- approve-user you@example.com
+   ```
 
-```bash
-docker compose exec postgres psql -U platform -c "update platform.user set status = 'approved' where email = 'you@example.com';"
-```
+   An "account approved" email arrives in Mailpit. Reload the dashboard.
+5. Create a project, create an API key (copy it: it is shown only once) and add an IP.
+6. Approve the IP:
 
-Then reload the dashboard.
+   ```bash
+   npm run admin -- ips pending
+   npm run admin -- approve-ip <id from the list>
+   ```
+
+## Admin command
+
+Until the admin pages are in the Finkhoz console, admins use this command. It calls the same
+admin APIs the console will use, with `ADMIN_API_KEY` from `.env`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run admin -- users [pending\|approved\|rejected\|disabled]` | List accounts |
+| `npm run admin -- approve-user <email>` | Approve an account (emails the developer) |
+| `npm run admin -- reject-user <email>` | Reject an account (logs them out) |
+| `npm run admin -- disable-user <email>` | Disable an account (logs them out) |
+| `npm run admin -- ips [pending\|approved\|rejected]` | List IP requests |
+| `npm run admin -- approve-ip <id>` | Approve an IP (emails the developer) |
+| `npm run admin -- reject-ip <id>` | Reject an IP |
+
+To run it against a server, set `ADMIN_BASE_URL=https://platform.finkhoz.com` and that
+server's `ADMIN_API_KEY` in `.env`.
+
+## Admin APIs
+
+For the Finkhoz console. Every request needs `Authorization: Bearer <ADMIN_API_KEY>`.
+Call them only from the console's server side, never from a browser.
+
+| Method and path | Body | What it does |
+| --- | --- | --- |
+| `GET /api/admin/users?status=&email=` | | List accounts (both filters optional) |
+| `PATCH /api/admin/users/{id}` | `{"status": "approved"}` | Set status: `pending`, `approved`, `rejected`, `disabled` |
+| `GET /api/admin/ips?status=` | | List IP requests with project and developer |
+| `PATCH /api/admin/ips/{id}` | `{"status": "approved"}` | Set status: `pending`, `approved`, `rejected` |
+
+Rules: an account can be approved only after its email is verified; rejecting or disabling an
+account logs it out everywhere.
 
 ## Commands
 
@@ -94,6 +136,13 @@ Then reload the dashboard.
 | `src/routes/` | Pages and server routes (one file per URL) |
 | `src/routes/api/auth/$.ts` | Better Auth endpoints (`/api/auth/*`: sign up, sign in, verify email, reset password) |
 | `src/routes/api/logout.ts` | Log out |
+| `src/routes/api/admin/` | Admin APIs (users, IPs) |
+| `src/routes/_app.tsx` | Layout for logged-in pages (header, login check) |
+| `src/routes/_app/dashboard.tsx` | Dashboard: account status and projects |
+| `src/routes/_app/projects.$projectId.tsx` | One project: API keys and IP addresses |
+| `src/server/projects.ts` | Server functions for projects, keys and IPs (with ownership checks) |
+| `src/server/keys.ts` | API key generation in the gateway's format |
+| `scripts/admin.mjs` | The `npm run admin` command |
 | `src/lib/auth.ts` | Login settings: email verification, password rules, sessions, rate limits |
 | `src/db/schema.ts` | Database tables |
 | `drizzle/` | Migrations created from the schema (commit these) |
@@ -119,6 +168,11 @@ characters and the SHA-256 hash are stored, never the key itself.
   change the status (users can never set it themselves).
 - Login, signup and reset requests are rate limited per IP address.
 - Passwords: 10 to 128 characters, stored hashed by Better Auth.
+- Projects, keys and IPs can only be changed by their owner, and only when the account is
+  approved. A full API key is shown once and never stored.
+- IPs: single public addresses, or ranges up to /24 (IPv4) and /64 (IPv6). Loopback and
+  "any address" are refused.
+- Limits: 20 projects per account, 10 active keys and 20 IPs per project.
 
 ## Emails in production
 

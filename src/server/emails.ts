@@ -46,3 +46,32 @@ export function resetPassword(name: string, url: string) {
     text: `Hi ${name},\n\nChoose a new password for the Finkhoz Platform:\n${url}\n\nThe link is valid for 1 hour.`,
   }
 }
+
+export function accountApproved(name: string, url: string) {
+  return {
+    subject: 'Your Finkhoz Platform account is approved',
+    html: layout(
+      `Hi ${escape(name)}, your account is approved`,
+      'You can now create projects, API keys and add the IP addresses of your servers.',
+      'Open the dashboard',
+      url,
+    ),
+    text: `Hi ${name},\n\nYour Finkhoz Platform account is approved. You can now create projects, API keys and add your server IPs:\n${url}`,
+  }
+}
+
+export function ipReviewed(name: string, ip: string, approved: boolean, url: string) {
+  const verdict = approved ? 'approved' : 'not approved'
+  return {
+    subject: `IP address ${ip} ${verdict}`,
+    html: layout(
+      `Hi ${escape(name)}, IP ${escape(ip)} was ${verdict}`,
+      approved
+        ? 'API calls from this address are now accepted (within a few seconds).'
+        : 'API calls from this address will not be accepted. Contact Finkhoz if you think this is a mistake.',
+      'Open the dashboard',
+      url,
+    ),
+    text: `Hi ${name},\n\nIP address ${ip} was ${verdict}.\n${url}`,
+  }
+}

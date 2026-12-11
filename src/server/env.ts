@@ -35,6 +35,14 @@ export const env = {
   // "true" only for port 465. Port 587 upgrades to TLS automatically.
   smtpSecure: optional('SMTP_SECURE', 'false') === 'true',
   mailFrom: required('MAIL_FROM'),
+
+  // Secret for the admin APIs (/api/admin/*), used by the Finkhoz console
+  // and the admin command. At least 32 characters (openssl rand -hex 32).
+  adminApiKey: required('ADMIN_API_KEY'),
+}
+
+if (env.adminApiKey.length < 32) {
+  throw new Error('ADMIN_API_KEY must be at least 32 characters (openssl rand -hex 32).')
 }
 
 if (env.authSecret.length < 32) {
